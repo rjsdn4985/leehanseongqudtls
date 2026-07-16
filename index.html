@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>오!지구 - 목포시 스마트 분리수거 사전 (AI 카메라)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Leaflet Map CSS & JS CDN (오픈소스 지도 시스템 - 별도 키 없이 동작) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    /* Leaflet 팝업 스타일 커스텀 */
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      padding: 2px;
+    }
+    .leaflet-popup-close-button {
+      margin-top: 4px;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex justify-center items-start p-0 md:p-6">
+
+  <!-- 메인 앱 컨테이너 (최대 480px 모바일 레이아웃 최적화) -->
+  <div class="w-full max-w-md bg-white min-h-screen md:min-h-[850px] md:rounded-3xl md:shadow-2xl flex flex-col justify-between overflow-hidden border-0 md:border border-slate-100">
+    
+    <!-- 상단 고정 헤더 -->
+    <header class="bg-gradient-to-b from-emerald-50 to-white px-6 pt-6 pb-4 border-b border-slate-100">
+      <div class="flex justify-between items-center mb-3">
+        <span class="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 전남 목포시 전용
+        </span>
+        <button onclick="openModal('info-modal')" class="text-slate-400 hover:text-slate-600 transition">
+          <i data-lucide="help-circle" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-extrabold text-emerald-800 tracking-tight">오!지구 🌍</h1>
+        <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">목포 Ver.</span>
+      </div>
+      <p class="text-xs text-slate-500 mt-1">목포 시민을 위한 올바르고 쉬운 자원순환 가이드</p>
+    </header>
+
+    <!-- 메인 스크롤 영역 -->
+    <main class="flex-1 overflow-y-auto px-5 py-4 custom-scrollbar space-y-5">
+      
+      <!-- AI 스마트 카메라 물건 찾기 배너형 카드 -->
+      <section class="bg-gradient-to-br from-indigo-900 to-slate-900 text-white p-4.5 rounded-2xl shadow-lg relative overflow-hidden">
+        <!-- 데코용 원형 패턴 -->
+        <div class="absolute -right-8 -bottom-8 w-24 h-24 bg-indigo-500/15 rounded-full blur-xl"></div>
+        <div class="absolute right-12 top-2 w-12 h-12 bg-emerald-400/10 rounded-full blur-md"></div>
+
+        <div class="flex items-center justify-between">
+          <div class="space-y-1 z-10">
+            <span class="inline-block bg-indigo-500/30 border border-indigo-400/30 text-indigo-300 text-[10px] font-bold px-2 py-0.5 rounded-md">
+              AI 스마트 비전
+            </span>
+            <h3 class="text-base font-bold tracking-tight mt-1 flex items-center gap-1.5">
+              <i data-lucide="camera" class="text-indigo-400 w-4.5 h-4.5"></i> AI 카메라 분리수거 찾기
+            </h3>
+          </div>
+          <div class="flex flex-col items-center justify-center shrink-0 z-10">
+            <!-- 스마트 카메라 전용 통합 트리거 단추 -->
+            <button onclick="triggerSmartCamera()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs p-3.5 rounded-full flex flex-col items-center justify-center shadow-md active:scale-95 transition-all">
+              <i data-lucide="aperture" class="w-6 h-6"></i>
+              <span class="text-[9px] font-extrabold mt-1">촬영/선택</span>
+            </button>
+            <input 
+              type="file" 
+              id="cameraFileInput" 
+              accept="image/*" 
+              class="hidden" 
+              onchange="processImageUpload(this)"
+            >
+          </div>
+        </div>
+      </section>
+
+      <!-- 검색바 및 퀵 서치 태그 -->
+      <section class="space-y-3">
+        <div class="relative">
+          <span class="absolute inset-y-0 left-4 flex items-center text-slate-400">
+            <i data-lucide="search" class="w-5 h-5"></i>
+          </span>
+          <input 
+            type="text" 
+            id="searchInput" 
+            class="w-full pl-11 pr-10 py-3.5 bg-slate-50 border-2 border-slate-100 rounded-2xl text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition-all shadow-sm placeholder-slate-400"
+            placeholder="버릴 물건 이름을 직접 검색해보세요"
+            oninput="searchTrash()"
+          >
+          <button 
+            id="clearSearchBtn" 
+            onclick="clearSearch()" 
+            class="hidden absolute inset-y-0 right-4 items-center text-slate-400 hover:text-slate-600"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- 퀵 추천 키워드 -->
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="quickSearch('아이스팩')" class="text-xs bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 font-medium">
+            🧊 아이스팩
+          </button>
+          <button onclick="quickSearch('페트병')" class="text-xs bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 font-medium">
+            🍼 투명 페트병
+          </button>
+          <button onclick="quickSearch('건전지')" class="text-xs bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 font-medium">
+            🔋 폐건전지
+          </button>
+          <button onclick="quickSearch('스티로폼')" class="text-xs bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 font-medium">
+            📦 스티로폼
+          </button>
+        </div>
+      </section>
+
+      <!-- 동적 가이드 검색 결과 영역 (처음에는 hidden 상태이며, 검색어 입력/카테고리 선택 시에만 노출) -->
+      <section id="dynamicResultWrapper" class="hidden space-y-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-100 animate-in fade-in duration-200">
+        <div class="flex justify-between items-center px-1">
+          <h2 class="text-xs font-bold text-slate-500 flex items-center gap-1">
+            <i data-lucide="search-code" class="w-3.5 h-3.5 text-slate-400"></i> 가이드 검색 결과 <span id="itemCount" class="text-emerald-600 ml-0.5">(0)</span>
+          </h2>
+          <button onclick="hideSearchResults()" class="text-[10px] text-slate-400 hover:text-slate-600 flex items-center gap-0.5">
+            결과 접기 <i data-lucide="chevrons-up" class="w-3 h-3"></i>
+          </button>
+        </div>
+        
+        <!-- AI 분출 임시 스토리지 영역 (인식 결과 최상위 고정 노출) -->
+        <div id="aiResultContainer" class="hidden"></div>
+
+        <div id="resultSection" class="space-y-3">
+          <!-- JS에서 동적으로 로딩되는 영역 -->
+        </div>
+      </section>
+
+      <!-- 카테고리 빠른 탐색 필터 -->
+      <section class="bg-slate-100/60 p-3.5 rounded-2xl">
+        <h2 class="text-xs font-bold text-slate-500 mb-2.5 px-1 flex items-center gap-1">
+          <i data-lucide="grid" class="w-3.5 h-3.5 text-slate-400"></i> 품목 종류별 가이드
+        </h2>
+        <div class="grid grid-cols-5 gap-1.5">
+          <button onclick="filterCategory('전체')" id="cat-btn-전체" class="cat-active flex flex-col items-center justify-center py-2 bg-white rounded-xl shadow-sm text-center transition-all hover:scale-105">
+            <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 mb-1">
+              <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[10px] font-bold text-slate-600">전체</span>
+          </button>
+          <button onclick="filterCategory('플라스틱')" id="cat-btn-플라스틱" class="flex flex-col items-center justify-center py-2 bg-white rounded-xl shadow-sm text-center transition-all hover:scale-105">
+            <div class="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 mb-1">
+              <i data-lucide="milk" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[10px] font-bold text-slate-600">플라스틱</span>
+          </button>
+          <button onclick="filterCategory('유리/캔')" id="cat-btn-유리/캔" class="flex flex-col items-center justify-center py-2 bg-white rounded-xl shadow-sm text-center transition-all hover:scale-105">
+            <div class="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-600 mb-1">
+              <i data-lucide="wine" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[10px] font-bold text-slate-600">유리/캔</span>
+          </button>
+          <button onclick="filterCategory('종이/팩')" id="cat-btn-종이/팩" class="flex flex-col items-center justify-center py-2 bg-white rounded-xl shadow-sm text-center transition-all hover:scale-105">
+            <div class="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 mb-1">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[10px] font-bold text-slate-600">종이/팩</span>
+          </button>
+          <button onclick="filterCategory('수거함')" id="cat-btn-수거함" class="flex flex-col items-center justify-center py-2 bg-white rounded-xl shadow-sm text-center transition-all hover:scale-105">
+            <div class="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center text-rose-600 mb-1">
+              <i data-lucide="shield-alert" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[10px] font-bold text-slate-600">특수/유해</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 목포시 스마트 바로가기 링크 섹션 -->
+      <section class="space-y-2.5">
+        <h2 class="text-xs font-bold text-slate-500 px-1 flex items-center gap-1">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-slate-400"></i> 목포 생활정보 바로가기
+        </h2>
+        <div class="grid grid-cols-2 gap-2">
+          <a href="https://www.mokpo.go.kr/www/civil_complaint/civil_guide/minwon_04/minwon_04_08" target="_blank" class="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl hover:border-emerald-200 hover:bg-emerald-50/20 transition-all shadow-sm">
+            <div class="w-10 h-10 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+              <i data-lucide="truck" class="w-5 h-5"></i>
+            </div>
+            <div class="text-left">
+              <div class="text-xs font-bold text-slate-800">대형폐기물 신고</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">인터넷 간편 신청</div>
+            </div>
+          </a>
+          <!-- 지도 보기 연동 버튼 -->
+          <button onclick="openModal('agency-modal')" class="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl hover:border-emerald-200 hover:bg-emerald-50/20 transition-all text-left shadow-sm">
+            <div class="w-10 h-10 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 relative">
+              <i data-lucide="map" class="w-5 h-5"></i>
+              <span class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full animate-ping"></span>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-slate-800">전용 수거함 지도</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">23개동 수거센터 전체</div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- 배출제 요일 캘린더 요약 -->
+      <section class="bg-gradient-to-r from-emerald-800 to-emerald-700 text-white p-4 rounded-2xl shadow-md">
+        <div class="flex justify-between items-center mb-2.5">
+          <h3 class="text-sm font-bold flex items-center gap-1.5">
+            <i data-lucide="calendar" class="w-4 h-4"></i> 목포 요일별 분리배출제 안내
+          </h3>
+          <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full">상가·단독주택 기준</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="bg-white/10 p-2 rounded-lg">
+            <span class="block font-bold text-emerald-200">월, 수, 금</span>
+            <span class="block text-[10px] mt-0.5">플라스틱류, 종량제봉투</span>
+          </div>
+          <div class="bg-white/10 p-2 rounded-lg">
+            <span class="block font-bold text-emerald-200">화, 목, 일</span>
+            <span class="block text-[10px] mt-0.5">병, 캔, 종이, 비닐류</span>
+          </div>
+          <div class="bg-emerald-900/40 p-2 rounded-lg border border-emerald-500/30 flex flex-col justify-center">
+            <span class="block font-bold text-rose-300">⚠️ 배출시간</span>
+            <span class="block text-[9px] mt-0.5">오후 6시 ~ 밤 12시</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 하단 라이선스 및 버그 신고 -->
+    <footer class="bg-slate-50 p-4 border-t border-slate-100 text-center text-xs text-slate-400">
+      <div class="flex justify-center gap-4 mb-1">
+        <a href="#" onclick="openModal('disclaimer-modal'); return false;" class="hover:underline">면책 조항</a>
+        <span>|</span>
+        <a href="https://www.mokpo.go.kr" target="_blank" class="hover:underline">목포시청 홈페이지</a>
+      </div>
+      <p>© 2026 오!지구. All Rights Reserved.</p>
+    </footer>
+
+  </div>
+
+  <!-- 모달 창: AI 분석 로딩, 실시간 촬영 및 결과 상세창 모달 -->
+  <div id="ai-modal" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200 flex flex-col">
+      <div class="bg-gradient-to-r from-indigo-800 to-indigo-950 text-white p-4 flex justify-between items-center">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i data-lucide="scan-eye"></i> AI 스마트 비전 가이드
+        </h3>
+        <button onclick="closeAiModal()" class="text-white/80 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-4 max-h-[500px] overflow-y-auto custom-scrollbar">
+        <!-- 메인 프리뷰 & 촬영 영역 -->
+        <div class="relative w-full h-56 bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center border border-slate-800">
+          <!-- 1. 실시간 웹캠 비디오 영역 -->
+          <video id="cameraVideo" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+          
+          <!-- 2. 결과 프리뷰 이미지 영역 -->
+          <img id="aiPreviewImg" class="hidden object-contain w-full h-full" src="" alt="분석 대기 이미지">
+          
+          <!-- 3. 로딩 상태 오버레이 -->
+          <div id="aiBlurOver" class="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex flex-col items-center justify-center text-white space-y-2 hidden">
+            <i data-lucide="loader-2" class="w-9 h-9 animate-spin text-emerald-400"></i>
+            <span class="text-xs font-bold tracking-wider">목포 AI가 분석하고 있습니다...</span>
+          </div>
+
+          <!-- 4. 비디오 스트리밍 대기용 플레이스홀더 -->
+          <div id="cameraPlaceholder" class="flex flex-col items-center justify-center text-slate-500 space-y-2 text-center p-4">
+            <i data-lucide="camera-off" class="w-8 h-8 text-slate-600"></i>
+            <p class="text-[11px] leading-relaxed">기기 실시간 카메라 촬영이 불가능하거나<br>비활성화 상태입니다.</p>
+          </div>
+        </div>
+
+        <!-- 액션 제어반 -->
+        <div class="flex flex-col gap-2">
+          <!-- 비디오 활성화 시 사진 찍기 셔터 단추 -->
+          <button id="shutterBtn" onclick="captureLivePhoto()" class="hidden w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95">
+            <i data-lucide="camera" class="w-4 h-4"></i> 실시간 스냅샷 찰칵 📸
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <!-- 수동 파일/카메라 앱 트리거 -->
+            <button onclick="triggerFileInput()" class="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1 transition-all border border-slate-200">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-indigo-600"></i> 사진첩/파일 선택
+            </button>
+            <button onclick="closeAiModal()" class="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center justify-center transition-all">
+              취소
+            </button>
+          </div>
+        </div>
+
+        <!-- 기기 카메라 지원이 불가능할 경우를 대비한 가상 시뮬레이터 샘플 -->
+        <div class="pt-3 border-t border-slate-100">
+          <span class="block text-[10px] font-bold text-slate-400 mb-2 flex items-center gap-1">
+            <i data-lucide="beaker" class="w-3.5 h-3.5 text-indigo-500"></i> 카메라가 안 켜질 때! 테스트 샘플 모의 구동
+          </span>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="simulateMockItem('아이스팩')" class="py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 text-indigo-900 rounded-lg text-[10px] font-extrabold transition-colors">
+              🧊 젤아이스팩
+            </button>
+            <button onclick="simulateMockItem('페트병')" class="py-1.5 bg-sky-50 hover:bg-sky-100 border border-sky-100 text-sky-900 rounded-lg text-[10px] font-extrabold transition-colors">
+              🍼 페트병
+            </button>
+            <button onclick="simulateMockItem('건전지')" class="py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-100 text-rose-900 rounded-lg text-[10px] font-extrabold transition-colors">
+              🔋 폐건전지
+            </button>
+          </div>
+        </div>
+
+        <!-- 실시간 진행 멘트 및 AI 응답 영역 -->
+        <div id="aiLoadingText" class="text-center py-1 hidden">
+          <p class="text-[11px] text-indigo-600 font-semibold animate-pulse">이미지 분석 패킷을 전송하는 중입니다.</p>
+        </div>
+
+        <div id="aiAnalysisOutput" class="hidden space-y-3">
+          <!-- 제미나이 분석 결과 동적 삽입 영역 -->
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+        <button id="aiAdoptBtn" onclick="adoptAiResult()" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors">가이드에 추가하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 창: 안내센터 및 수거함 실시간 지도 모달 (23개동 수거센터 전체 탑재) -->
+  <div id="agency-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col">
+      <div class="bg-indigo-700 text-white p-4.5 flex justify-between items-center">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i data-lucide="map-pin"></i> 목포 23개동 수거함 전체 지도
+        </h3>
+        <button onclick="closeModal('agency-modal')" class="text-white/80 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      
+      <!-- 지도 및 요약 탭 -->
+      <div class="p-4 space-y-3 flex-1 flex flex-col">
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          목포시 관내 <b>23개 모든 행정복지센터</b>에서 폐건전지, 우유팩(종이팩), 젤형 아이스팩 수거 및 교환 혜택을 상시 제공하고 있습니다.
+        </p>
+
+        <!-- 모달 내부의 동이름 검색 기능 -->
+        <div class="relative">
+          <span class="absolute inset-y-0 left-3 flex items-center text-slate-400">
+            <i data-lucide="search" class="w-4 h-4"></i>
+          </span>
+          <input 
+            type="text" 
+            id="mapSearchInput" 
+            class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 transition-colors placeholder-slate-400"
+            placeholder="동네 이름을 검색해보세요 (예: 용해동, 신흥동)"
+            oninput="filterMapSpots()"
+          >
+          <span class="absolute inset-y-0 right-3 flex items-center text-[10px] font-bold text-indigo-500">
+            동 검색
+          </span>
+        </div>
+
+        <!-- Leaflet 지도 영역 -->
+        <div class="relative w-full h-72 rounded-xl overflow-hidden border border-slate-200 shadow-sm shrink-0">
+          <div id="map" class="w-full h-full z-10"></div>
+        </div>
+
+        <div class="p-2.5 bg-indigo-50 rounded-xl border border-indigo-100 text-[10px] text-indigo-900 leading-relaxed shrink-0">
+          <div class="font-bold mb-0.5">📦 목포시 주민 자원교환 혜택 안내</div>
+          - 우유팩 1kg ➡️ 화장지 1롤 / 폐건전지 10개 ➡️ 새 건전지 2개(1세트)
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+        <button onclick="closeModal('agency-modal')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-lg transition-colors">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 창: 오지구 사용 가이드 모달 -->
+  <div id="info-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+      <div class="bg-emerald-700 text-white p-4 flex justify-between items-center">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i data-lucide="info"></i> 오!지구 목포 이용 안내
+        </h3>
+        <button onclick="closeModal('info-modal')" class="text-white/80 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-xs leading-relaxed text-slate-600">
+        <p class="font-bold text-slate-800 text-sm">목포시 분리 배출 규칙은 특별합니다!</p>
+        <p>각 시·군·구 지자체마다 분리 배출 및 수거 기준이 다릅니다. 본 가이드는 <b>전남 목포시 자원순환과</b> 배출 요령을 바탕으로 맞춤형 정보를 제공합니다.</p>
+        <p>검색창에 분리배출 방법이 궁금한 품목을 간편히 적어보세요. 리스트에 없는 내용물은 목포시 관할 구청 혹은 자원순환과로 재확인 후 일반쓰레기로 종량제 봉투 배출을 장려합니다.</p>
+      </div>
+      <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <button onclick="closeModal('info-modal')" class="bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-lg">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 창: 면책조항 모달 -->
+  <div id="disclaimer-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+      <div class="bg-slate-700 text-white p-4 flex justify-between items-center">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i data-lucide="shield-alert"></i> 서비스 면책 조항
+        </h3>
+        <button onclick="closeModal('disclaimer-modal')" class="text-white/80 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 text-xs leading-relaxed text-slate-500 space-y-2">
+        <p>본 서비스에서 제공하는 배출 가이드는 목포시의 일반적인 지침을 정리한 안내 책자용 참고 정보입니다.</p>
+        <p>실제 공동주택(아파트)의 자체 규칙 혹은 목포시 환경 정책 변동에 따라 가이드 세부 내용이 상이할 수 있으므로, 애매한 경우에는 관할 주민센터 또는 목포시청 자원순환 담당 부서에 한 번 더 문의해주시기 바랍니다.</p>
+      </div>
+      <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <button onclick="closeModal('disclaimer-modal')" class="bg-slate-700 text-white text-xs font-bold px-4 py-2 rounded-lg">동의 및 확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 목포시 기준 분리배출 상세 데이터베이스
+    const trashData = [
+      {
+        name: "음료/생수 투명 페트병",
+        category: "플라스틱",
+        material: "투명 페트 (PET)",
+        location: "단독주택·상가는 지정 요일 배출 / 아파트는 전용 수거함",
+        method: "내용물을 깨끗하게 비우고 라벨(스티커)을 떼어낸 뒤, 밟아서 공기를 빼고 뚜껑을 닫아 '투명 페트병 전용 수거함'에 따로 배출하세요. 일반 플라스틱과 섞지 않아야 합니다."
+      },
+      {
+        name: "유색 페트병 / 불투명 플라스틱",
+        category: "플라스틱",
+        material: "플라스틱 (PET/PE/PP)",
+        location: "지정된 분리수거 구역",
+        method: "녹색이나 갈색 등 색상이 들어가 있거나 반투명한 플라스틱 용기는 '일반 플라스틱' 전용 수거망에 배출합니다."
+      },
+      {
+        name: "젤 타입 아이스팩",
+        category: "수거함",
+        material: "고흡수성수지 (화학 젤)",
+        location: "동 행정복지센터 전용 수거함",
+        method: "젤 형태의 아이스팩은 불연성이라 재활용할 수 없습니다. 가까운 동 행정복지센터에 위치한 '아이스팩 전용 수거함'에 원형 그대로 버리시거나, 목포시 일반 종량제 봉투에 담아 버리셔야 합니다."
+      },
+      {
+        name: "물/얼음 타입 아이스팩",
+        category: "종이/팩",
+        material: "비닐 및 물",
+        location: "물은 씽크대 배수구 / 비닐은 분리수거",
+        method: "가위로 잘라 내부의 깨끗한 물은 하수구에 비우고, 포장 비닐은 완전히 말려서 재활용 비닐류 수거함에 배출합니다."
+      },
+      {
+        name: "폐건전지 / 보조배터리",
+        category: "수거함",
+        material: "중금속류 (유해거점 폐기물)",
+        location: "동 행정복지센터",
+        method: "화재 및 중금속 누출 위험이 대단히 높으므로 절대로 일반 쓰레기로 버리면 안 됩니다. 한곳에 모아 가까운 전용 수거함에 꼭 배출해 주세요."
+      },
+      {
+        name: "폐형광등 / 깨지지 않은 전등",
+        category: "수거함",
+        material: "유리 및 수은 (유해 폐기물)",
+        location: "주민센터 내 폐형광등 전용 수거함",
+        method: "깨지지 않은 형광등은 원형 그대로 수거함의 쿠션 완충 장치에 맞춰 안전하게 투입합니다. 깨진 경우 종량제 수거가 어려우므로 조심히 수거해 주세요."
+      },
+      {
+        name: "깨진 유리 / 식기류 / 거울",
+        category: "유리/캔",
+        material: "비재활용 유리",
+        location: "목포시 불연성 생활 쓰레기 전용 마대(자루)",
+        method: "사발, 뚝배기, 거울 및 파손된 유리는 재활용되지 않습니다. 신문지 등으로 단단히 싸서 깨진 조각이 뚫고 나오지 않도록 한 뒤, 마트에서 파는 '목포시 불연성 쓰레기 전용 마대'를 구입하여 따로 배출해야 합니다."
+      },
+      {
+        name: "배달 떡볶이 / 치킨 용기",
+        category: "플라스틱",
+        material: "플라스틱 (PP)",
+        location: "집 앞 지정 배출 구역 (플라스틱)",
+        method: "주방세제로 기름기를 완전히 씻어내어 투명하거나 흰색의 깨끗한 플라스틱만 재활용이 가능합니다. 고추기름 등으로 오염 및 착색이 심해 깨끗해지지 않으면 무조건 목포시 종량제 봉투(일반쓰레기)로 처리해야 합니다."
+      },
+      {
+        name: "컵라면 스티로폼 용기",
+        category: "종이/팩",
+        material: "발포스티렌 (스티로폼)",
+        location: "동네 스티로폼 수거 장소",
+        method: "라면 국물과 얼룩을 물로 씻어낸 하얀색 스티로폼 용기만 재활용 가능합니다. 스티커 등의 이물질을 떼고 버리세요. 오염도가 심한 용기는 일반 쓰레기로 버리셔야 합니다."
+      },
+      {
+        name: "참치캔 / 스팸 캔",
+        category: "유리/캔",
+        material: "철캔 및 캔류",
+        location: "캔/고철 분리배출함",
+        method: "기름기와 이물질을 세척하고, 플라스틱 뚜껑은 분리하여 플라스틱으로 버립니다. 내부 캔은 가급적 납작하게 압착해서 캔류 전용함에 배출합니다."
+      },
+      {
+        name: "우유팩 / 두유팩 / 주스팩",
+        category: "종이/팩",
+        material: "종이팩 (고급 펄프)",
+        location: "동 행정복지센터",
+        method: "일반 종이 박스류와 별개로 분류해야 하는 고품질 펄프 자원입니다. 가위로 잘라 물에 헹구고 완전히 펼쳐서 말린 후 '종이팩 전용 수거함'에 따로 배출하세요. (행정복지센터 교환 자원)"
+      },
+      {
+        name: "일반 비닐봉투 / 과자 비닐",
+        category: "종이/팩",
+        material: "비닐류 (LDPE/PP)",
+        location: "재활용 비닐 수거 장소",
+        method: "음식물이 묻어있지 않은 깨끗한 비닐(과자 봉지, 라면 봉지, 뽁뽁이 포함)만 모아 분리수거합니다. 이물질이 제거되지 않는 더러운 비닐은 일반 쓰레기봉투로 버리세요."
+      }
+    ];
+
+    // 목포시 관내 23개 행정복지센터(수거 거점) 지리 좌표 데이터 세트
+    const collectionSpots = [
+      { name: "용당1동 행정복지센터", lat: 34.8012, lng: 126.3985, address: "목포시 동부로31번길 20", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "용당2동 행정복지센터", lat: 34.8033, lng: 126.4067, address: "목포시 백년대로 95-5", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "연동 행정복지센터", lat: 34.7995, lng: 126.3915, address: "목포시 산정로63번길 14-1", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "산정동 행정복지센터", lat: 34.8078, lng: 126.3932, address: "목포시 양을로 144", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "연산동 행정복지센터", lat: 34.8211, lng: 126.3892, address: "목포시 연산로 191", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "원산동 행정복지센터", lat: 34.8252, lng: 126.4012, address: "목포시 원산로145번길 20", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "대성동 행정복지센터", lat: 34.7951, lng: 126.3812, address: "목포시 마파지로 20", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "목원동 행정복지센터", lat: 34.7915, lng: 126.3888, address: "목포시 수문로 32", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "동명동 행정복지센터", lat: 34.7892, lng: 126.3955, address: "목포시 자유로20번길 27", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "삼학동 행정복지센터", lat: 34.7862, lng: 126.4015, address: "목포시 자유로104번길 35", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "만호동 행정복지센터", lat: 34.7832, lng: 126.3852, address: "목포시 수강로12번길 24", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "유달동 행정복지센터", lat: 34.7865, lng: 126.3835, address: "목포시 유동로 19", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "죽교동 행정복지센터", lat: 34.7992, lng: 126.3722, address: "목포시 북항로81번길 6", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "북항동 행정복지센터", lat: 34.8062, lng: 126.3732, address: "목포시 고하대로 655", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "용해동 행정복지센터", lat: 34.8143, lng: 126.4087, address: "목포시 용당로 335", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "이로동 행정복지센터", lat: 34.8105, lng: 126.4252, address: "목포시 백년대로 189", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "상동 행정복지센터", lat: 34.8028, lng: 126.4194, address: "목포시 상리로1번길 32", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "하당동 행정복지센터", lat: 34.7981, lng: 126.4267, address: "목포시 하당로 215", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "신흥동 행정복지센터", lat: 34.7963, lng: 126.4294, address: "목포시 하당로 66", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "삼향동 행정복지센터", lat: 34.8165, lng: 126.4475, address: "목포시 영산로 743", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "옥암동 행정복지센터", lat: 34.8075, lng: 126.4421, address: "목포시 삼향천로 118", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "부흥동 행정복지센터", lat: 34.7985, lng: 126.4452, address: "목포시 삼향천로 28", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" },
+      { name: "부주동 행정복지센터", lat: 34.8001, lng: 126.4552, address: "목포시 남악1로52번가길 2", desc: "폐건전지, 우유팩, 아이스팩 보상 교환" }
+    ];
+
+    let currentCategory = "전체";
+    let lastAiAnalyzedItem = null; 
+    let map = null; // Leaflet 지도 객체 전역 저장 변수
+    let markerLayerGroup = null; // 지우고 다시 그리기 위한 레이어 그룹
+    let mapMarkersMap = {}; // 마커 객체 해시맵 (빠른 검색 연결용)
+    let localStream = null; // 미디어 비디오 스트림 트래커
+
+    // 결과 출력 함수
+    function displayResults(data, isSearching = false) {
+      const resultWrapper = document.getElementById('dynamicResultWrapper');
+      const resultSection = document.getElementById('resultSection');
+      const itemCountSpan = document.getElementById('itemCount');
+      
+      if (isSearching) {
+        resultWrapper.classList.remove('hidden');
+      } else {
+        resultWrapper.classList.add('hidden');
+        return;
+      }
+
+      resultSection.innerHTML = '';
+      itemCountSpan.textContent = `(${data.length})`;
+
+      if (data.length === 0) {
+        resultSection.innerHTML = `
+          <div class="text-center text-slate-400 py-12 px-4 border-2 border-dashed border-slate-100 rounded-2xl">
+            <i data-lucide="smile" class="w-10 h-10 mx-auto mb-3 text-slate-300"></i>
+            <div class="text-sm font-semibold text-slate-500 mb-1">앗! 일치하는 검색 항목이 없네요.</div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              가이드에 아직 수록되지 않은 애매한 물품은<br>
+              환경 오염을 방지하기 위해 <b>목포시 종량제 봉투</b>로 버리는 것을 추천합니다.
+            </p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      data.forEach(item => {
+        let dotColor = 'bg-slate-400';
+        if (item.category === '플라스틱') dotColor = 'bg-blue-500';
+        else if (item.category === '유리/캔') dotColor = 'bg-amber-500';
+        else if (item.category === '종이/팩') dotColor = 'bg-emerald-500';
+        else if (item.category === '수거함') dotColor = 'bg-rose-500';
+
+        let locationMarkup = '';
+        if (item.location.includes("동 행정복지센터") || item.location.includes("주민센터") || item.location === "동 행정복지센터") {
+          locationMarkup = `
+            <button onclick="zoomToAgencyInMap('${item.location}')" class="text-indigo-700 font-bold bg-indigo-50 hover:bg-indigo-100 px-1.5 py-0.5 rounded text-[11px] inline-flex items-center gap-1 transition-colors border border-indigo-100">
+              <i data-lucide="map-pin" class="w-3 h-3 text-indigo-500"></i> ${item.location} <span class="text-[9px] font-medium text-indigo-500 hover:underline">(지도 보기)</span>
+            </button>
+          `;
+        } else {
+          locationMarkup = `
+            <span class="text-amber-950 font-bold text-[11px] block truncate">${item.location}</span>
+          `;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'bg-white border border-slate-100 rounded-xl overflow-hidden hover:border-slate-200 hover:shadow-sm transition-all duration-200';
+        
+        card.innerHTML = `
+          <div onclick="toggleCardDetails(this)" class="flex items-center justify-between p-3.5 cursor-pointer hover:bg-slate-50/50 transition-colors select-none">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span>
+              <h4 class="font-bold text-slate-800 text-sm md:text-base hover:text-emerald-700 transition-colors truncate">${item.name}</h4>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-[9px] font-extrabold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                ${item.category}
+              </span>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 chevron-icon"></i>
+            </div>
+          </div>
+          
+          <div class="details-container hidden px-3.5 pb-3.5 border-t border-slate-50 pt-3 bg-slate-50/40 text-xs text-slate-600 space-y-2 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-white p-2 rounded-lg border border-slate-100">
+                <span class="block text-[9px] text-slate-400 font-bold mb-0.5">재질 분류</span>
+                <span class="text-slate-700 font-semibold text-[11px] block truncate">${item.material}</span>
+              </div>
+              <div class="bg-white p-2 rounded-lg border border-slate-100 col-span-2">
+                <span class="block text-[9px] text-slate-400 font-bold mb-0.5">배출 장소</span>
+                <div class="mt-0.5">${locationMarkup}</div>
+              </div>
+            </div>
+            <div class="bg-white p-2.5 rounded-lg border border-slate-100">
+              <div class="text-[10px] font-bold text-emerald-700 flex items-center gap-1 mb-1">
+                <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> 목포시 올바른 배출 요령
+              </div>
+              <p class="text-slate-600 leading-relaxed text-[11px]">${item.method}</p>
+            </div>
+          </div>
+        `;
+        resultSection.appendChild(card);
+      });
+
+      lucide.createIcons();
+    }
+
+    // 특정 행정복지센터를 클릭했을 때 지도를 켜고 위치 이동하는 브릿지 함수
+    function zoomToAgencyInMap(locationText) {
+      openModal('agency-modal');
+
+      let targetSpot = null;
+      
+      if (locationText === "동 행정복지센터" || locationText === "동사무소") {
+        setTimeout(() => {
+          document.getElementById('mapSearchInput').focus();
+          document.getElementById('mapSearchInput').placeholder = "동네 이름을 검색하시면 지도가 이동합니다.";
+        }, 300);
+        return;
+      }
+
+      for (const spot of collectionSpots) {
+        if (locationText.includes(spot.name.replace(" 행정복지센터", "")) || spot.name.includes(locationText)) {
+          targetSpot = spot;
+          break;
+        }
+      }
+
+      if (targetSpot) {
+        setTimeout(() => {
+          if (map) {
+            map.setView([targetSpot.lat, targetSpot.lng], 15);
+            if (mapMarkersMap[targetSpot.name]) {
+              mapMarkersMap[targetSpot.name].openPopup();
+            }
+          }
+        }, 350); 
+      }
+    }
+
+    function toggleCardDetails(headerElement) {
+      const card = headerElement.parentElement;
+      const details = card.querySelector('.details-container');
+      const chevron = card.querySelector('.chevron-icon');
+      
+      if (details.classList.contains('hidden')) {
+        details.classList.remove('hidden');
+        chevron.style.transform = 'rotate(180deg)';
+      } else {
+        details.classList.add('hidden');
+        chevron.style.transform = 'rotate(0deg)';
+      }
+    }
+
+    function hideSearchResults() {
+      const resultWrapper = document.getElementById('dynamicResultWrapper');
+      resultWrapper.classList.add('hidden');
+    }
+
+    function searchTrash() {
+      const searchInput = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      const keyword = searchInput.value.toLowerCase().trim();
+
+      const hasKeyword = keyword.length > 0;
+      const hasCategoryFilter = currentCategory !== "전체";
+
+      if (hasKeyword) {
+        clearBtn.classList.remove('hidden');
+        clearBtn.classList.add('flex');
+      } else {
+        clearBtn.classList.add('hidden');
+        clearBtn.classList.remove('flex');
+      }
+
+      const isSearching = hasKeyword || hasCategoryFilter;
+
+      const filtered = trashData.filter(item => {
+        const matchesKeyword = item.name.toLowerCase().includes(keyword) || 
+                              item.material.toLowerCase().includes(keyword) ||
+                              item.method.toLowerCase().includes(keyword);
+        
+        const matchesCategory = currentCategory === "전체" || item.category === currentCategory;
+        
+        return matchesKeyword && matchesCategory;
+      });
+
+      displayResults(filtered, isSearching);
+    }
+
+    function quickSearch(tag) {
+      const searchInput = document.getElementById('searchInput');
+      searchInput.value = tag;
+      resetCategoryState();
+      searchTrash();
+      
+      setTimeout(() => {
+        const wrapper = document.getElementById('dynamicResultWrapper');
+        wrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+
+    function clearSearch() {
+      const searchInput = document.getElementById('searchInput');
+      searchInput.value = '';
+      resetCategoryState();
+      searchTrash();
+    }
+
+    function filterCategory(categoryName) {
+      currentCategory = categoryName;
+      
+      const categories = ['전체', '플라스틱', '유리/캔', '종이/팩', '수거함'];
+      categories.forEach(cat => {
+        const btn = document.getElementById(`cat-btn-${cat}`);
+        if (cat === categoryName) {
+          btn.className = "flex flex-col items-center justify-center py-2 bg-emerald-50 text-emerald-800 rounded-xl shadow-inner border border-emerald-100 transition-all scale-105";
+        } else {
+          btn.className = "flex flex-col items-center justify-center py-2 bg-white rounded-xl shadow-sm text-center transition-all hover:scale-105";
+        }
+      });
+
+      searchTrash();
+
+      if (categoryName !== "전체") {
+        setTimeout(() => {
+          const wrapper = document.getElementById('dynamicResultWrapper');
+          wrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 100);
+      }
+    }
+
+    function resetCategoryState() {
+      currentCategory = "전체";
+      const categories = ['전체', '플라스틱', '유리/캔', '종이/팩', '수거함'];
+      categories.forEach(cat => {
+        const btn = document.getElementById(`cat-btn-${cat}`);
+        if (cat === "전체") {
+          btn.className = "flex flex-col items-center justify-center py-2 bg-emerald-50 text-emerald-800 rounded-xl shadow-inner border border-emerald-100 transition-all scale-105";
+        } else {
+          btn.className = "flex flex-col items-center justify-center py-2 bg-white rounded-xl shadow-sm text-center transition-all hover:scale-105";
+        }
+      });
+    }
+
+    // [신규] 실시간 카메라 및 대안 선택 관리 함수
+    async function triggerSmartCamera() {
+      openModal('ai-modal');
+      
+      // 상태값 리셋
+      document.getElementById('aiBlurOver').classList.add('hidden');
+      document.getElementById('aiLoadingText').classList.add('hidden');
+      document.getElementById('aiAnalysisOutput').classList.add('hidden');
+      document.getElementById('aiAdoptBtn').classList.add('hidden');
+      
+      const video = document.getElementById('cameraVideo');
+      const previewImg = document.getElementById('aiPreviewImg');
+      const placeholder = document.getElementById('cameraPlaceholder');
+      const shutterBtn = document.getElementById('shutterBtn');
+
+      previewImg.classList.add('hidden');
+      video.classList.add('hidden');
+      shutterBtn.classList.add('hidden');
+      placeholder.classList.remove('hidden');
+
+      // 1단계: 실시간 카메라 스트리밍 획득 시도
+      try {
+        const constraints = {
+          video: { facingMode: 'environment' }, // 후면 카메라 우선 권장
+          audio: false
+        };
+        
+        localStream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = localStream;
+        video.classList.remove('hidden');
+        shutterBtn.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+      } catch (err) {
+        console.warn("실시간 카메라 연결 불가 (권한거부 또는 미지원 브라우저):", err);
+        // 기기에 실시간 스트림 불가능할 때 -> 자동으로 사용자에게 알림 없이 파일 업로드 지원 및 플레이스홀더 지속 표시
+      }
+    }
+
+    // 수동 파일 열기 트리거
+    function triggerFileInput() {
+      document.getElementById('cameraFileInput').click();
+    }
+
+    // 실시간 비디오 프레임 캡처 후 분석 실행
+    function captureLivePhoto() {
+      const video = document.getElementById('cameraVideo');
+      if (!localStream || !video) return;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      
+      // 비디오 화면 캡처
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const base64Data = dataUrl.split(',')[1];
+
+      // 미디어 트랙 정지 (카메라 불빛 끄기)
+      stopCameraTracks();
+
+      // 화면 연출 스위칭
+      video.classList.add('hidden');
+      document.getElementById('shutterBtn').classList.add('hidden');
+      
+      const previewImg = document.getElementById('aiPreviewImg');
+      previewImg.src = dataUrl;
+      previewImg.classList.remove('hidden');
+
+      // 분석 오버레이 작동 및 전송
+      document.getElementById('aiBlurOver').classList.remove('hidden');
+      document.getElementById('aiLoadingText').classList.remove('hidden');
+
+      sendToGeminiAI(base64Data, 'image/jpeg');
+    }
+
+    // 미디어 트랙 완전 정지 헬퍼
+    function stopCameraTracks() {
+      if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
+      }
+    }
+
+    function closeAiModal() {
+      stopCameraTracks();
+      closeModal('ai-modal');
+    }
+
+    // 갤러리 파일 업로드 수신 처리기
+    function processImageUpload(inputElement) {
+      if (!inputElement.files || !inputElement.files[0]) return;
+
+      // 만약 라이브 스트림 돌고 있다면 중단
+      stopCameraTracks();
+
+      const file = inputElement.files[0];
+      
+      // 모달 강제 켜기 및 디폴트 UI 세팅
+      openModal('ai-modal');
+      document.getElementById('cameraVideo').classList.add('hidden');
+      document.getElementById('shutterBtn').classList.add('hidden');
+      document.getElementById('cameraPlaceholder').classList.add('hidden');
+
+      const previewImg = document.getElementById('aiPreviewImg');
+      previewImg.classList.remove('hidden');
+      previewImg.src = URL.createObjectURL(file);
+
+      document.getElementById('aiBlurOver').classList.remove('hidden');
+      document.getElementById('aiLoadingText').classList.remove('hidden');
+      document.getElementById('aiAnalysisOutput').classList.add('hidden');
+      document.getElementById('aiAdoptBtn').classList.add('hidden');
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          const max_size = 600;
+
+          if (width > height) {
+            if (width > max_size) {
+              height *= max_size / width;
+              width = max_size;
+            }
+          } else {
+            if (height > max_size) {
+              width *= max_size / height;
+              height = max_size;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          const base64Data = dataUrl.split(',')[1];
+          
+          sendToGeminiAI(base64Data, 'image/jpeg');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // [신규] 카메라 작동 실패시 모의 테스트용 시뮬레이션 데이터 구동
+    function simulateMockItem(itemType) {
+      stopCameraTracks();
+      
+      document.getElementById('cameraVideo').classList.add('hidden');
+      document.getElementById('shutterBtn').classList.add('hidden');
+      document.getElementById('cameraPlaceholder').classList.add('hidden');
+
+      const previewImg = document.getElementById('aiPreviewImg');
+      previewImg.classList.remove('hidden');
+
+      document.getElementById('aiBlurOver').classList.remove('hidden');
+      document.getElementById('aiLoadingText').classList.remove('hidden');
+      document.getElementById('aiAnalysisOutput').classList.add('hidden');
+      document.getElementById('aiAdoptBtn').classList.add('hidden');
+
+      let parsedMock = null;
+
+      if (itemType === '아이스팩') {
+        previewImg.src = "https://placehold.co/400x300/e0e7ff/312e81?text=Ice+Pack";
+        parsedMock = {
+          name: "젤형 아이스팩(합성고분자)",
+          category: "수거함",
+          material: "고흡수성 수지 화합물 젤",
+          location: "동 주민센터 전용 아이스팩 전용수거함",
+          method: "찢어 물을 버리지 마시고, 형태 그대로 동사무소 앞 아이스팩 교환 수거함에 통째로 넣거나 목포시 일반 종량제 봉투로 소각 배출해야 합니다."
+        };
+      } else if (itemType === '페트병') {
+        previewImg.src = "https://placehold.co/400x300/e0f2fe/0369a1?text=PET+Bottle";
+        parsedMock = {
+          name: "찌그러진 투명 플라스틱 페트병",
+          category: "플라스틱",
+          material: "투명 페트 (PET)",
+          location: "단독주택·상가는 지정 요일 배출 / 아파트는 투명 전용 수거함",
+          method: "병 내부를 헹궈 비운 뒤 바깥 라벨지를 완전히 떼어주세요. 발로 압착하여 공기를 완전히 뺀 뒤 뚜껑을 닫아 일반 플라스틱과 분리하여 투명페트병 수거망에 넣습니다."
+        };
+      } else if (itemType === '건전지') {
+        previewImg.src = "https://placehold.co/400x300/ffe4e6/9f1239?text=Battery";
+        parsedMock = {
+          name: "소형 다 쓴 알칼리 건전지",
+          category: "수거함",
+          material: "니켈, 망간, 아연 등 중금속",
+          location: "가까운 동 행정복지센터 전용 수거함",
+          method: "수은 및 중금속 화재 우려가 있어 무조건 전용 거점에 따로 버려야 합니다. 10개를 모아가면 새 건전지 세트로 맞교환 혜택도 받을 수 있습니다."
+        };
+      }
+
+      // 모의 전송 딜레이 연출
+      setTimeout(() => {
+        renderAiResult(parsedMock);
+      }, 1800);
+    }
+
+    // 제미나이 3.1 플래시 비전 API 호출 함수
+    async function sendToGeminiAI(base64Data, mimeType) {
+      const apiKey = ""; 
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const systemPrompt = `
+        당신은 대한민국 전라남도 목포시의 환경행정 자원순환 전문 AI입니다. 
+        사진 속 사물을 진단하고, 목포시 기준의 분리배출 방법과 품목 정보를 제공합니다.
+        
+        [목포시 특화 지침 참고]
+        1. 젤형 아이스팩: 재활용 불가. 일반 종량제 또는 동사무소(행정복지센터) 전용 수거함.
+        2. 폐건전지/형광등: 유해 폐기물. 아파트 수거함 또는 동 행정복지센터 방문 교환 권장.
+        3. 투명 페트병: 라벨을 떼고 압착하여 '투명페트 전용함'에 월,수,금 배출 권장.
+        4. 깨진 유리는 재활용 불가. '불연성 생활 마대자루'를 마트에서 구입해서 배출해야 함.
+        
+        반드시 다음 구조의 JSON 형식 데이터로만 반환하세요. 앞뒤 추가 설명 문구는 절대 넣지 마세요:
+        {
+          "name": "인식한 사물 한글 이름 (예: 물 타입 아이스팩)",
+          "category": "플라스틱", "유리/캔", "종이/팩", "수거함" 중 정확한 한 가지만 매칭 (애매하면 '수거함' 또는 '일반'이나 '종이/팩'),
+          "material": "상세한 재질 분류 설명 (예: 저밀도 폴리에틸렌 LDPE / 물)",
+          "location": "목포시 전용 수거 상세 주소/위치 (예: 동 행정복지센터)",
+          "method": "올바른 목포 배출 상세 절차 설명"
+        }
+      `;
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: "사진 속 물체를 인식하고 해당 물품의 목포시 기준 분리수거 정보를 JSON 포맷으로 작성해줘." },
+              {
+                inlineData: {
+                  mimeType: mimeType,
+                  data: base64Data
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: "application/json"
+        },
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        }
+      };
+
+      try {
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          throw new Error('API request failed');
+        }
+
+        const result = await response.json();
+        const responseText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+        
+        if (responseText) {
+          const parsedResult = JSON.parse(responseText.trim());
+          renderAiResult(parsedResult);
+        } else {
+          showAiError("물체를 뚜렷하게 인식하지 못했습니다. 좀 더 밝고 선명한 각도에서 재촬영해 보세요.");
+        }
+      } catch (error) {
+        console.error("AI Analysis Error:", error);
+        showAiError("네트워크 상태 혹은 API 서버 점검으로 분석에 실패했습니다. 잠시 후 다시 시도해주세요.");
+      }
+    }
+
+    function renderAiResult(data) {
+      document.getElementById('aiBlurOver').classList.add('hidden');
+      document.getElementById('aiLoadingText').classList.add('hidden');
+      
+      const outputArea = document.getElementById('aiAnalysisOutput');
+      outputArea.innerHTML = `
+        <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-100">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] bg-emerald-200 text-emerald-800 font-extrabold px-1.5 py-0.5 rounded-md">진단 성공</span>
+            <span class="text-[10px] text-slate-400">품목분류: ${data.category}</span>
+          </div>
+          <h4 class="text-base font-extrabold text-slate-900">${data.name}</h4>
+        </div>
+        
+        <div class="space-y-2 text-xs">
+          <div>
+            <span class="font-bold text-slate-400 block mb-0.5">분석된 재질</span>
+            <p class="text-slate-800 font-medium">${data.material}</p>
+          </div>
+          <div>
+            <span class="font-bold text-slate-400 block mb-0.5">목포시 배출장소</span>
+            <p class="text-amber-800 font-bold bg-amber-50 p-1.5 rounded border border-amber-100">${data.location}</p>
+          </div>
+          <div>
+            <span class="font-bold text-slate-400 block mb-0.5">스마트 배출요령</span>
+            <p class="text-slate-600 bg-slate-50 p-2 rounded leading-relaxed border border-slate-100">${data.method}</p>
+          </div>
+        </div>
+      `;
+      outputArea.classList.remove('hidden');
+
+      lastAiAnalyzedItem = data;
+      document.getElementById('aiAdoptBtn').classList.remove('hidden');
+
+      lucide.createIcons();
+    }
+
+    function showAiError(msg) {
+      document.getElementById('aiBlurOver').classList.add('hidden');
+      document.getElementById('aiLoadingText').classList.add('hidden');
+      
+      const outputArea = document.getElementById('aiAnalysisOutput');
+      outputArea.innerHTML = `
+        <div class="text-center py-6 text-slate-500 space-y-2">
+          <i data-lucide="alert-triangle" class="w-12 h-12 text-rose-500 mx-auto"></i>
+          <p class="text-xs font-bold text-slate-800">죄송합니다. 분석 중 문제가 발생했습니다.</p>
+          <p class="text-[11px] text-slate-400 leading-relaxed">${msg}</p>
+        </div>
+      `;
+      outputArea.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function adoptAiResult() {
+      if (!lastAiAnalyzedItem) return;
+
+      const exists = trashData.some(item => item.name === lastAiAnalyzedItem.name);
+      if (!exists) {
+        trashData.unshift(lastAiAnalyzedItem);
+      }
+
+      closeAiModal();
+
+      const searchInput = document.getElementById('searchInput');
+      searchInput.value = lastAiAnalyzedItem.name;
+      
+      // 검색 결과 노출 실행
+      searchTrash();
+      
+      // 검색 결과 래퍼로 스크롤 이동
+      setTimeout(() => {
+        const wrapper = document.getElementById('dynamicResultWrapper');
+        wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+    }
+
+    // Leaflet 지도 인스턴스 초기화 함수
+    function initializeMap() {
+      if (map !== null) return; 
+
+      // 목포 전역이 균등히 드러나도록 중심점을 목포역 인근 산정동 일대로 맞춥니다.
+      map = L.map('map', {
+        zoomControl: false 
+      }).setView([34.8055, 126.4017], 13);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      L.control.zoom({
+        position: 'topright'
+      }).addTo(map);
+
+      markerLayerGroup = L.layerGroup().addTo(map);
+
+      drawMapMarkers(collectionSpots);
+    }
+
+    // 지도 상에 마커 그리기용 내부 함수
+    function drawMapMarkers(spotsToRender) {
+      markerLayerGroup.clearLayers();
+      mapMarkersMap = {}; // 검색 링킹 인덱스 초기화
+
+      const pinIcon = L.divIcon({
+        html: `
+          <div class="bg-indigo-600 text-white rounded-full p-2 shadow-lg border-2 border-white flex items-center justify-center w-8 h-8 transform -translate-y-1/2 hover:scale-110 hover:bg-emerald-600 transition-all">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-building-2"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>
+          </div>
+        `,
+        className: '',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+
+      spotsToRender.forEach(spot => {
+        const marker = L.marker([spot.lat, spot.lng], { icon: pinIcon }).addTo(markerLayerGroup);
+        
+        const popupContent = `
+          <div class="p-1 min-w-[170px]">
+            <h5 class="font-bold text-slate-900 text-xs mb-1">${spot.name}</h5>
+            <p class="text-[10px] text-slate-500 mb-1.5 leading-tight">${spot.address}</p>
+            <span class="inline-block bg-indigo-50 text-indigo-700 text-[9px] font-bold px-1.5 py-0.5 rounded-md mb-2.5">${spot.desc}</span>
+            <div class="flex gap-1">
+              <a href="https://map.kakao.com/link/to/${spot.name},${spot.lat},${spot.lng}" target="_blank" class="flex-1 text-center bg-yellow-400 text-yellow-950 text-[9px] font-bold py-1 px-1.5 rounded hover:bg-yellow-300 transition-colors">카카오 길찾기</a>
+              <a href="https://map.naver.com/v5/search/${encodeURIComponent(spot.name)}" target="_blank" class="flex-1 text-center bg-emerald-600 text-white text-[9px] font-bold py-1 px-1.5 rounded hover:bg-emerald-500 transition-colors">네이버 검색</a>
+            </div>
+          </div>
+        `;
+        
+        marker.bindPopup(popupContent);
+        mapMarkersMap[spot.name] = marker;
+      });
+    }
+
+    // 지도 내 수거 거점 검색 필터 및 자동 포커스 함수
+    function filterMapSpots() {
+      const query = document.getElementById('mapSearchInput').value.trim().toLowerCase();
+      
+      const filteredSpots = collectionSpots.filter(spot => 
+        spot.name.toLowerCase().includes(query) || 
+        spot.address.toLowerCase().includes(query)
+      );
+
+      drawMapMarkers(filteredSpots);
+
+      if (filteredSpots.length > 0) {
+        const firstSpot = filteredSpots[0];
+        map.panTo([firstSpot.lat, firstSpot.lng]);
+        
+        if (filteredSpots.length === 1 && mapMarkersMap[firstSpot.name]) {
+          setTimeout(() => {
+            mapMarkersMap[firstSpot.name].openPopup();
+          }, 250);
+        }
+      }
+    }
+
+    // 모달 관리 헬퍼 함수
+    function openModal(modalId) {
+      const modal = document.getElementById(modalId);
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+
+      if (modalId === 'agency-modal') {
+        document.getElementById('mapSearchInput').value = '';
+        
+        setTimeout(() => {
+          initializeMap();
+          if (map) {
+            map.invalidateSize(); 
+            map.setView([34.8055, 126.4017], 13);
+            drawMapMarkers(collectionSpots);
+          }
+        }, 100);
+      }
+    }
+
+    function closeModal(modalId) {
+      const modal = document.getElementById(modalId);
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    // 앱 초기 가동
+    window.onload = function() {
+      lucide.createIcons();
+      displayResults(trashData, false);
+    };
+  </script>
+</body>
+</html>
